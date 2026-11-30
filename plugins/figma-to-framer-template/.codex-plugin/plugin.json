@@ -1,13 +1,13 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "figma-to-framer-template",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Build an agent-ready Framer template from a Figma design: audit Figma, create styles and components, assemble pages per breakpoint, compare against Figma, then hand off to framer-agent-template.",
   "author": {
     "name": "Peterdraw Studio",
-    "url": "https://peterdraw.studio"
+    "url": "https://peterdraw.co"
   },
-  "homepage": "https://peterdraw.studio",
+  "homepage": "https://peterdraw.co",
   "keywords": [
     "figma",
     "framer",
@@ -18,7 +18,9 @@
     "com.openai": {
       "interface": {
         "displayName": "Figma to Framer Template",
-        "category": "Design"
+        "category": "Design",
+        "composerIcon": "./assets/fig.fra.png",
+        "logo": "./assets/fig.fra.png"
       }
     }
   }
