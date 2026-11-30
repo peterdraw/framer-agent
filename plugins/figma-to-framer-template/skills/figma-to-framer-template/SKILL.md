@@ -147,7 +147,7 @@ Run one read-only program per page and fix every hit before continuing:
 For every page and breakpoint, screenshot the Framer page section by section and compare with the Figma screenshot of the same section. Check: overall layout, section spacing (no doubled or missing gaps), alignment, type sizes and styles (including the Mobile sizes from text style breakpoints), colors, image sharpness and crops, logos as separate images, alt text present on every image, component variants, nothing overflowing or clipped. Fix differences and re-check until each section matches closely. Accept only differences caused by logged assumptions (missing fonts, missing assets, derived breakpoints).
 
 ## 7. Hand off to framer-agent-template
-Continue with the `framer-agent-template` workflow on the same Framer project (load that skill if available; otherwise follow these steps): audit (most checks should already pass), build the Design System design page, write the `design-system` SkillNode, and run the agent tests. Reuse the Assumptions log from this build rather than re-deciding. Keep the style names, groups and breakpoints that came from Figma; do not rename them to generic role names during that workflow. In the design-system skill, describe each style's role next to its Figma name (for example "Heading/H1: page title").
+Continue with the `framer-agent-template` workflow on the same Framer project (load that skill if available; otherwise follow these steps): audit (most checks should already pass), build the Design System design page, write the `design-system` SkillNode, and run the agent tests. Reuse the Assumptions log from this build rather than re-deciding. Keep the style names, groups and breakpoints that came from Figma; do not rename them to generic role names during that workflow. In the design-system skill, describe each style's role next to its Figma name (for example "H1 (Text Style > Heading): page title").
 
 ## 8. Report
 Send the designer:
@@ -164,6 +164,6 @@ Animations, scroll and appear effects, complex interactions, custom code compone
 - `tree.insert(type, id, { parent, index, ...attrs })`; the id may be renamed, read `renamedIds`.
 - Component instance: `tree.insert("ComponentInstanceNode", id, { parent, index, component: <componentId>, width: "1fr", height: "auto", position: "relative", "$control__variant": <variantId>, "$control__<varId>": value })`.
 - Image controls take `"data:framer/asset-reference,<asset>?width=..&height=.."` strings.
-- Replica nodes use compound ids `${replicaOrVariantId}${nodeId}`; patch those for breakpoint or variant overrides.
-- `tree.move(id, parentId, index)`; `tree.duplicate(sourceId, newId, attrs)` places the copy next to the source; `tree.replaceText(id, search, replacement)`; `tree.remove(id)`; `tree.screenshot(id)`; `tree.walk(rootId, fn)`; `tree.createComponentFromFrame` exists.
-- A thrown error rolls back the whole program; keep programs small and verify with screenshots.
+- Replica layers (breakpoints, component variants) are patched through their own ids: find them by walking the replica and matching `$originalId`, or use the ids returned by `tree.createVariant`. Never insert into a replica and never build compound ids by hand.
+- `tree.move(id, parentId, index)`; `tree.duplicate(sourceId, newId)` places the copy next to the source; `tree.replaceText(id, search, replacement)`; `tree.remove(id)`; `tree.screenshot(id)`; `tree.walk(rootId, fn)`; `tree.createComponentFromFrame` exists.
+- A thrown error or timeout does not undo writes made earlier in the same program; re-read affected nodes before retrying. Keep programs focused and verify with screenshots.
