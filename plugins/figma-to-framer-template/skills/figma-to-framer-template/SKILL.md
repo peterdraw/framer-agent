@@ -16,7 +16,15 @@ Talk to the user in the language they write in (Peterdraw: usually Indonesian). 
 
 Run end to end without stopping to ask. Decide open questions from the Figma data, record each in an Assumptions log, and report it at the end. Stop only if an MCP is missing, a link cannot be opened, or the user asked for review mode ("tanya dulu", "review mode"); in review mode, send the readiness report and Assumptions log after step 1 and wait.
 
-Never invent Framer API calls. Before creating styles, components, breakpoints, layout templates or CMS collections for the first time in a session, read the relevant Framer docs with `read_docs` (start from README.md) and follow them.
+## Non-negotiable build rules
+These come from failed test runs. Check every one before reporting done:
+1. **One layer tree per page.** Build every section once, in the Desktop (primary) breakpoint. Tablet and Phone are replicas that inherit it; adapt them only with overrides on the same layers (direction, wrap, gap, padding, width, alignment, grid to stack, component variant). Never duplicate a section per breakpoint and toggle `visible` between the copies. `visible: false` on a replica is allowed only for a single element that truly does not exist on that breakpoint (for example a decorative image Figma removes on mobile), never for whole sections.
+2. **Section spacing is padding.** Never insert spacer frames ("Section spacing", empty frames, fixed-height dividers) between sections. Read each section's padding from Figma and set it on the section frame; set page breakpoint `gap` to 0. Per-breakpoint spacing is a padding override on the same section.
+3. **Assets live in real folders.** Slashes in names do not create folders in Framer. Create folders with `VirtualFolderNode` under the Assets root and place each style or component there with a `VirtualReferenceNode` (see step 3).
+4. **Repeated things are components.** Every card, item or section that appears 2 or more times (in one grid, across sections or across pages) is one component with controls, used as instances. Never leave copies of the same card as plain frames.
+5. **Images keep their proportions.** Every image frame with flexible width uses `aspectRatio` from its Figma size (width / height). Never combine a flexible width with a fixed height on a photo; that stretches or crops portraits.
+
+Never invent Framer API calls. Follow the instructions `open_project` returns. At the start, load Framer's own project skills with `api.skills.load` in one program: `style`, `breakpoint`, `component`, `project-organization`, plus `cms` when the design has CMS content. They describe the exact APIs for styles, breakpoint overrides, components and folders, and agree with the rules above.
 
 ## 1. Read and audit the Figma file
 - `get_metadata` on the file or page: list pages and top-level frames. Identify website pages and their breakpoint frames by name and width (around 1440 or 1200 Desktop, 810 to 1024 Tablet, 390 or less Phone). Pair frames of the same page across breakpoints.
@@ -24,6 +32,7 @@ Never invent Framer API calls. Before creating styles, components, breakpoints, 
 - Detect breakpoint groups in text styles: top-level groups named like Desktop, Tablet, Mobile, Phone, or styles with a breakpoint prefix or suffix. Pair styles across those groups by the rest of the path (`Desktop/Heading/H1` with `Mobile/Heading/H1`).
 - Components and component sets: names, variants, properties.
 - `get_screenshot` of every page frame at every breakpoint; keep them as the visual reference.
+- Pair Desktop and Mobile (and Tablet) frames section by section, by layer name first and order second. For each pair, record the layout differences: direction, wrap, gaps, padding, widths, column counts, alignment, hidden elements, font sizes (these come from text style breakpoints), image sizes. This difference list is what becomes breakpoint overrides in step 5; Mobile frames are a source of values, not a second page to build.
 - `get_design_context` per top-level section of each Desktop page: layout (auto layout direction, gap, padding, alignment, sizing), fills, text styles used, component instances, images.
 
 Readiness check. Score each item ok / partial / missing, with examples:
@@ -58,14 +67,18 @@ Send one short progress message (not a question): pages and breakpoints found, r
 
 Follow the Figma file's styles exactly: same names, same groups, same values. Do not rename to generic role names and do not invent styles Figma does not have. Only fall back to role names (Text Primary, Surface, Heading 1, Body...) when Figma has no styles and you clustered raw values in step 1.
 
-**Asset grouping.** Organize Framer assets by type, each mirroring Figma's group structure as folders (read the Framer docs for how style folders are named, usually a `/` path in the style name):
-- Colors: one color style per Figma color variable or style, in the same groups (for example `Primary/500`, `Neutral/100`). Include dark mode values if Figma has modes.
-- Text styles: see below.
-- Effects: shadows, blurs and other Figma effect styles, grouped the same way, using whatever reusable effect or style feature Framer offers (check the docs). If Framer has no reusable equivalent, apply the effect values consistently on the components that use them and list the effect styles in the Design System page.
+**Asset grouping.** Organize Framer assets in real folders, by type, mirroring Figma's groups inside each type:
+- Find the Assets root folder (a `VirtualFolderNode` named "Assets", id usually `assetsEntityRoot`). Inspect existing folders first and reuse them.
+- Create top-level folders under it with `tree.insert("VirtualFolderNode", id, { parent: <assets root>, name })`: **Color**, **Text Style**, **Link Style**, **Components**, plus **Effects** only if Framer offers a reusable effect asset. Inside each, create subfolders for Figma's groups (for example Text Style > Heading, Body Text, Label; Color > Primary, Neutral; Components > Buttons, Cards, Headers).
+- Put each asset in its folder with `tree.insert("VirtualReferenceNode", id, { parent: <folder>, reference: <style or component id> })`. If the asset already has a reference, move that reference with `tree.move` instead of adding a second one.
+- Name each asset with its Figma leaf name (`H1`, `T2`, `Cashmere Sand`), because the folders now carry the group. Keep the group in the name only if two assets would otherwise share a name.
+- Move only primary text styles; their breakpoint slots follow automatically.
+- Colors: one color style per Figma color variable or style. Include dark mode values if Figma has modes.
+- Effects: Framer has no reusable shadow or blur style node. Apply Figma effect values directly on the components that use them, keep them identical everywhere, and list them on the Design System page.
 
 **Text styles with breakpoints.** One Framer text style per text role, not one per breakpoint:
-- Name it with the Figma path minus the breakpoint group: `Desktop/Heading/H1` and `Mobile/Heading/H1` become one style `Heading/H1`.
-- The Desktop values are the base. Add Framer text style breakpoints for the other sizes: Tablet values at the Tablet width if Figma has a Tablet group, Mobile values at the Phone width. Read the Framer docs for how text style breakpoints are set.
+- Merge across breakpoint groups: `Desktop/Heading/H1` and `Mobile/Heading/H1` become one style named `H1` inside the Text Style > Heading folder.
+- The Desktop values are the base (`default` slot). Add breakpoint slots with `tree.patch(style, { breakpoint: { medium: {...}, small: {...} } })`: with Tablet and Phone page breakpoints the slots are `medium` (Tablet) and `small` (Phone). Use Figma Tablet values for `medium` if Figma has a Tablet group, otherwise keep the Desktop values or interpolate and log it; Mobile values go in `small`. Slots accept fontSize, lineHeight, letterSpacing, paragraphSpacing; set only values that differ.
 - Copy every value exactly per breakpoint: family, weight, size, line height (Figma `48/120` means 48px size, 120% line height), letter spacing, paragraph spacing, case, decoration.
 - If a style exists in only one breakpoint group, create it as a single style without breakpoints and log it.
 - Tags: headings (H1 to H6 in Figma naming) get the matching h1 to h6 tag; Body, Label, Caption and similar get p.
@@ -78,7 +91,8 @@ Follow the Figma file's styles exactly: same names, same groups, same values. Do
 ## Images
 - **Resolution**: export every raster image from Figma at least 1.5x its largest displayed size across all breakpoints (prefer 2x). Use the Figma MCP export or download tools with a scale of 2 (minimum 1.5). If the source image in Figma is smaller than 1.5x its displayed size, export at the source size and flag it in the report instead of upscaling.
 - **Vectors**: icons, illustrations and logos that are vectors in Figma export as SVG.
-- **Logos**: in a logo row, client logo grid or "trusted by" section, export each logo as its own image (one file per logo), never the whole row as one image. Place them as separate image layers inside a stack or grid so they reflow per breakpoint, and keep their original order.
+- **Proportions**: set `aspectRatio` (Figma width / height) on every image frame whose width is flexible (`1fr`, `100%`, fill), with height left to the ratio. This matters most for team photos, portraits, product shots and card images. Keep `fill` image fitting as cover with a sensible focal point.
+- **Logos**: client or partner logos come from Figma as separate images (this overrides Framer's default advice to use its Logos vector set). In a logo row, client logo grid or "trusted by" section, export each logo as its own image (one file per logo), never the whole row as one image. Place them as separate image layers inside a stack or grid so they reflow per breakpoint, and keep their original order.
 - **Alt text**: every image gets a descriptive alt text of 5 to 10 words describing what the photo actually shows (subject, action, setting), for example "Woman stretching on a yoga mat at sunrise". Look at the image (screenshot) to write it; never use file names, "image" or "photo of". Logos use the company name plus "logo" (for example "Acme logo"). Purely decorative shapes may use empty alt text; log which ones.
 - If assets cannot be transferred automatically, use the closest available placeholder, list every missing asset with its Figma node, and continue.
 
@@ -88,6 +102,12 @@ Build in this order, each from its Figma component (variants, properties, auto l
 2. Navigation: navbar (with Phone menu variant), footer.
 3. Header components: Page Header for inner pages, Section Heading for section title blocks.
 4. Cards and repeated blocks: feature, pricing, testimonial, team, blog or product card, FAQ item, CTA band.
+
+Componentize by repetition, not only by Figma components:
+- Any card or item repeated in a grid or list (product, article, testimonial, team member, service, FAQ item, stat) is a component with controls for its text, images and links, even if Figma drew it as plain frames.
+- Any section that appears on 2 or more pages (CTA, newsletter, page header, contact block) is a component.
+- When you have already built the layers, convert them with `tree.createComponentFromFrame(frame, name)` and then replace the other copies with instances; do not rebuild them.
+- Put every component in the Components folder (step 3).
 
 Rules:
 - Use color, text and effect styles only, never raw values.
@@ -100,19 +120,31 @@ Rules:
 
 ## 5. Pages
 - Create layout templates for the shared navbar and footer, and assign them to pages.
-- Build each page section by section from `get_design_context`, top to bottom:
-  - Section frame (full width, fill from the matching color style) containing a Container (max width and side padding from step 2).
+- Each page has Desktop as primary breakpoint, and Tablet (810) and Phone (390) as replicas. Create the replicas once with `tree.createVariant` and never insert content into them.
+- Build each page section by section from `get_design_context`, top to bottom, only in the Desktop breakpoint:
+  - Section frame: full width, fill from the matching color style, padding taken from the Figma section (top, right, bottom, left). If Figma separates sections with spacer frames instead of padding, convert the spacer height into padding on the section above (bottom) and log it. Page breakpoint gap 0.
+  - Inside it a Container with the max width and side padding from step 2.
   - Insert components wherever Figma uses an instance or a repeated pattern; never rebuild a component from frames.
-  - Apply the standardized spacing pattern.
   - Inner pages start with the Page Header component.
-- Breakpoints:
-  - If Figma has Tablet and Phone frames, apply their layout as breakpoint overrides (direction, gaps, paddings, sizes, hidden elements, component variants).
-  - If not, derive them: side padding about 32px on Tablet and 16 to 20px on Phone; multi-column rows become 2 columns on Tablet and 1 on Phone; horizontal hero or header layouts stack on Phone; reduce section spacing by roughly a third on Tablet and half on Phone; switch component variants to Tablet or Phone. Log that these were derived.
+- Then adapt Tablet and Phone with overrides on the replica layers, using the difference list from step 1:
+  - Find replica layers by walking the replica breakpoint and matching `$originalId` to the primary layer id; patch those nodes. Do not build compound ids by hand.
+  - Typical overrides: section padding, stack direction (horizontal to vertical), wrap, gap, widths (`1fr`), alignment, grid column count or grid to vertical stack, image `aspectRatio`, component instance variant (Desktop / Tablet / Phone).
+  - Font sizes never need overrides on layers; they come from the text style breakpoint slots.
+  - If no Mobile or Tablet frame exists in Figma, derive the overrides: side padding about 32px on Tablet and 16 to 20px on Phone; multi-column rows become 2 columns on Tablet and 1 on Phone; horizontal hero or header layouts stack on Phone; section padding about two thirds on Tablet and half on Phone. Log that they were derived.
+  - Prefer fixing a layout on Desktop in a way that also works narrower (wrap, flexible widths) over adding overrides; fewer overrides keep the page editable.
 - CMS: for each CMS candidate, create the collection with fields matching the card and detail design, fill it with the Figma content, bind a collection list of the card component, and build the detail page.
 - 404 page if Figma has one; otherwise a simple one from the Page Header and a button.
 
+## 5b. Structural self-check (run before the visual check)
+Run one read-only program per page and fix every hit before continuing:
+- Sibling sections with the same name, or sections that are visible on only one breakpoint: rebuild as one section with overrides.
+- Frames named like spacing or spacer, or empty fixed-height frames between sections: remove them and move the space into section padding.
+- Text styles, color styles, link styles or components without a reference inside the Assets folders: file them.
+- Cards or items that repeat with the same structure but are not component instances: componentize them.
+- Image frames with flexible width and fixed height and no `aspectRatio`: set the ratio.
+
 ## 6. Visual check against Figma
-For every page and breakpoint, screenshot the Framer page section by section and compare with the Figma screenshot of the same section. Check: overall layout, spacing and alignment, type sizes and styles (including the Mobile sizes from text style breakpoints), colors, image sharpness and crops, logos as separate images, alt text present on every image, component variants, nothing overflowing or clipped. Fix differences and re-check until each section matches closely. Accept only differences caused by logged assumptions (missing fonts, missing assets, derived breakpoints).
+For every page and breakpoint, screenshot the Framer page section by section and compare with the Figma screenshot of the same section. Check: overall layout, section spacing (no doubled or missing gaps), alignment, type sizes and styles (including the Mobile sizes from text style breakpoints), colors, image sharpness and crops, logos as separate images, alt text present on every image, component variants, nothing overflowing or clipped. Fix differences and re-check until each section matches closely. Accept only differences caused by logged assumptions (missing fonts, missing assets, derived breakpoints).
 
 ## 7. Hand off to framer-agent-template
 Continue with the `framer-agent-template` workflow on the same Framer project (load that skill if available; otherwise follow these steps): audit (most checks should already pass), build the Design System design page, write the `design-system` SkillNode, and run the agent tests. Reuse the Assumptions log from this build rather than re-deciding. Keep the style names, groups and breakpoints that came from Figma; do not rename them to generic role names during that workflow. In the design-system skill, describe each style's role next to its Figma name (for example "Heading/H1: page title").
