@@ -1,0 +1,25 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "framer-agent-template",
+  "version": "1.2.1",
+  "description": "Convert any Framer template into an official Framer Agent Template: audit foundations, componentize repeated patterns, build a Design System page and a design-system skill, then test.",
+  "author": {
+    "name": "Peterdraw Studio",
+    "url": "https://peterdraw.studio"
+  },
+  "homepage": "https://peterdraw.studio",
+  "keywords": [
+    "framer",
+    "design-system",
+    "agent-template",
+    "templates"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Framer Agent Template",
+        "category": "Design"
+      }
+    }
+  }
+}
