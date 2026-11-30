@@ -1,0 +1,32 @@
+{
+  "name": "peterdraw",
+  "interface": {
+    "displayName": "Peterdraw Studio"
+  },
+  "plugins": [
+    {
+      "name": "framer-agent-template",
+      "source": {
+        "source": "local",
+        "path": "./plugins/framer-agent-template"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Design"
+    },
+    {
+      "name": "figma-to-framer-template",
+      "source": {
+        "source": "local",
+        "path": "./plugins/figma-to-framer-template"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Design"
+    }
+  ]
+}
