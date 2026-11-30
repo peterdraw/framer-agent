@@ -142,6 +142,8 @@ Run one read-only program per page and fix every hit before continuing:
 - Text styles, color styles, link styles or components without a reference inside the Assets folders: file them.
 - Cards or items that repeat with the same structure but are not component instances: componentize them.
 - Image frames with flexible width and fixed height and no `aspectRatio`: set the ratio.
+- Component primary variants with an unintended `#FFFFFF` fill: set `fill: null`.
+- Inner pages missing Tablet or Phone breakpoints: create them before overrides.
 
 ## 6. Visual check against Figma
 For every page and breakpoint, screenshot the Framer page section by section and compare with the Figma screenshot of the same section. Check: overall layout, section spacing (no doubled or missing gaps), alignment, type sizes and styles (including the Mobile sizes from text style breakpoints), colors, image sharpness and crops, logos as separate images, alt text present on every image, component variants, nothing overflowing or clipped. Fix differences and re-check until each section matches closely. Accept only differences caused by logged assumptions (missing fonts, missing assets, derived breakpoints).
@@ -167,3 +169,16 @@ Animations, scroll and appear effects, complex interactions, custom code compone
 - Replica layers (breakpoints, component variants) are patched through their own ids: find them by walking the replica and matching `$originalId`, or use the ids returned by `tree.createVariant`. Never insert into a replica and never build compound ids by hand.
 - `tree.move(id, parentId, index)`; `tree.duplicate(sourceId, newId)` places the copy next to the source; `tree.replaceText(id, search, replacement)`; `tree.remove(id)`; `tree.screenshot(id)`; `tree.walk(rootId, fn)`; `tree.createComponentFromFrame` exists.
 - A thrown error or timeout does not undo writes made earlier in the same program; re-read affected nodes before retrying. Keep programs focused and verify with screenshots.
+- `tree.assetReference(url)` is async: always `await` it (Figma MCP asset URLs work and upload the original). Upload all images of a section in one `Promise.all` before inserting.
+- Image frames: `fill: <assetReference>` plus `altText` (5 to 10 words); image variables: `{ src: <assetReference>, alt }`.
+- New ComponentNode: insert the primary variant FrameNode first, then call `tree.var`. Calling `tree.var` on an empty component auto-creates a 200x200 "Variant" primary with fill `#FFFFFF` that cannot be removed.
+- Primary variants created by the API get fill `#FFFFFF`; set `fill: null` on transparent components (sections, cards without a surface) or the white shows on the page.
+- Give every component variant its own `left`/`top` on the canvas (for example +60px past the previous variant's width), otherwise the linter reports overlapping ground nodes.
+- Icon swaps: use an `enum` variable and one IconNode per case with `visible: { from: tree.ref(enumVar, comp), transforms: [{ name: "equals", value: caseId }] }`. Read the case ids back with `tree.serialize(comp)` after creating the variable.
+- Interactive components: `onTap: [{ action: "SET_VARIANT", controls: { variant: "cycle" } }]` for 2-variant toggles (FAQ open or closed); hover states via `tree.createVariant(primary, id, { gesture: "hover" })`.
+- Page breakpoints: `tree.createVariant(desktopBreakpointId, id, { gesture: null, name: "Tablet", width: "810px" })` (and "Phone", "390px") sets the media queries automatically. On pages using a layout template, `layout`, `gap`, `padding`, `overflow` belong to the template; only `height` is set on the page breakpoint.
+- Reordering for a breakpoint (for example card below images on Phone) works on replicas: `tree.move(`${bpId}${nodeId}`, `${bpId}${parentId}`, index)`.
+- Repeated sections across pages (Page Header, contact form, social gallery) are components whose primary is the section itself, with Desktop, Tablet and Phone variants; pages set `$control__variant` on the Tablet and Phone replicas.
+- Forms: FrameNode `htmlTag: "form"`, inputs `FormPlainTextInputNode` / `FormSelectNode` wrapped in `htmlTag: "label"` frames, submit button must be a ComponentInstanceNode whose primary has `htmlTag: "button"`, then `formSubmitButtonId`. Inputs do not accept `textStylePreset`; use `fontSize` and `textColor`.
+- Link controls with a hash need the page path: `"/contact#faq"`, not `"#faq"`.
+- Page heights: `tree.screenshot(breakpointId)` renders the full page; its image height is the content height. Set each page breakpoint `height` to that value at the end of the build.
