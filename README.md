@@ -2,7 +2,7 @@
 
 Contains two plugins:
 - **framer-agent-template**: converts an existing Framer template into a Framer Agent Template.
-- **figma-to-framer-template**: builds an agent-ready Framer template from a Figma design, then continues with framer-agent-template. Needs the Figma MCP as well as the Framer MCP.
+- **figma-to-framer-template**: two skills. `figma-to-framer-template` builds an agent-ready Framer template from a Figma design, then continues with framer-agent-template. `figma-to-framer-component` builds a standalone interactive Framer component from a Figma frame and its annotations. Both need the Figma MCP as well as the Framer MCP.
 
 ## Requirement
 
@@ -32,6 +32,8 @@ Copy `plugins/framer-agent-template/skills/framer-agent-template` to `~/.agents/
 
 ## Use
 > $figma-to-framer-template Build a Framer template from this Figma design: <figma link>. Framer project: <framer project link>
+
+> $figma-to-framer-component Build this component in Framer, the animation notes are in the Figma frame: <figma link>. Framer project: <framer project link>
 
 In Codex, type `$framer-agent-template` (or just describe the task) and paste the Framer project link:
 
